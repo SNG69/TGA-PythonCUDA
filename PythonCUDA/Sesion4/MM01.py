@@ -1,0 +1,146 @@
+from numba import cuda
+import numpy as np
+
+SIZE = 32
+PINNED = False
+
+@cuda.jit
+def Kernel01(N, M, P, A, B, C):
+    row, col = cuda.grid(2)
+    tmp = 0.0
+    if row < N and col < M:
+        for k in range(N):
+            tmp += A[row*N+k] * B[k*N+col]
+        C[row*N+col] = tmp
+
+def InitM(N, M, Mat):
+    for i in range(N*M):
+        Mat[i] = random.random()
+
+def error(a, b):
+    tmp = abs(a-b) // abs(min(a,b))
+    if math.isnan(tmp) or tmp > 0.0001:
+        return 1
+    else:
+        return 0
+
+def TestMM(N, M, P, A, B, C):
+    for i in range(N):
+        for j in range(M):
+            tmp = 0.0
+            for k in range(P):
+                tmp += A[i*P+k] * B[k*M+j]
+            if error(tmp, C[i*M+j]):
+                print(i ':' j ':' tmp '-' C[i*M+j] '=' abs(tmp - C[i*M+j]))
+                return 0
+    return 1
+
+
+def main():
+
+    if len(sys.argv) == 5:
+        test = sys.argv[4][0]
+        P = int(sys.argv[3])
+        M = int(sys.argv[2])
+        N = int(sys.argv[1])
+
+    else:
+        print("Usage: python exe.py N M P test")
+        return
+
+    # numero de Threads en cada dimension 
+    nThreads = SIZE
+
+    # numero de Blocks en cada dimension
+    nBlocks = (N + nThreads - 1) // nThreads
+
+    numBytes = N * N * np.dtype(np.float32).itemsize
+    #numBytes = N * N * sizeof(float);
+
+    dimGrid = (nBlocks, nBlocks)
+    dimBlock = (nThreads, nThreads)
+
+    E0 = cuda.event()
+    E1 = cuda.event()
+    E2 = cuda.event()
+    E3 = cuda.event()
+
+    # Memoria pinned
+    if PINNED:
+        
+    
+
+    # Inicialización de matrices
+    h_A = InitM(N, N)
+    h_B = InitM(N, N)
+    h_C = np.empty((N, N), dtype=np.float32)
+
+
+
+
+    # Inicio del tiempo global
+    E0.record()
+    cuda.synchronize()
+
+    # Reserva memoria en GPU
+    d_A = cuda.device_array((N, N), dtype=np.float32)
+    d_B = cuda.device_array((N, N), dtype=np.float32)
+    d_C = cuda.device_array((N, N), dtype=np.float32)
+
+    # Copia Host -> Device
+    d_A.copy_to_device(h_A)
+    d_B.copy_to_device(h_B)
+
+    E1.record()
+    cuda.synchronize()
+
+    # Ejecutar kernel
+    Kernel01[blocks_per_grid, threads_per_block](
+        N, M, P, d_A, d_B, d_C
+    )
+
+    E2.record()
+    cuda.synchronize()
+
+    # Copia Device -> Host
+    d_C.copy_to_host(h_C)
+
+    E3.record()
+    cuda.synchronize()
+
+    # Tiempos en milisegundos
+    TiempoTotal = cuda.event_elapsed_time(E0, E3)
+    TiempoKernel = cuda.event_elapsed_time(E1, E2)
+
+    # Mostrar resultados
+    print("\nKERNEL 00")
+    print(f"Dimensiones: {N}x{N}")
+    print(f"nThreads: {nThreads}x{nThreads} ({nThreads*nThreads})")
+    print(f"nBlocks: {nBlocks}x{nBlocks} ({nBlocks*nBlocks})")
+
+    if PINNED:
+        print("Usando Pinned Memory")
+    else:
+        print("NO usa Pinned Memory")
+
+    print(f"Tiempo Global: {TiempoTotal:.6f} milseg")
+    print(f"Tiempo Kernel: {TiempoKernel:.6f} milseg")
+
+    # GFLOPS
+    GFLOPS_Global = (2.0 * N**3) / (1e6 * TiempoTotal)
+    GFLOPS_Kernel = (2.0 * N**3) / (1e6 * TiempoKernel)
+
+    print(f"Rendimiento Global: {GFLOPS_Global:.2f} GFLOPS")
+    print(f"Rendimiento Kernel: {GFLOPS_Kernel:.2f} GFLOPS")
+
+    # Test de resultados
+    if test == 'N':
+        print("NO TEST")
+    elif TestMM(N, h_A, h_B, h_C):
+        print("TEST PASS")
+    else:
+        print("TEST FAIL")
+
+
+if __name__ == "__main__":
+    main()
