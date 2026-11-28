@@ -223,7 +223,9 @@ __marimo__/
 .streamlit/secrets.toml
 
 # LAB FILES 
-Sesion3/
-Sesion4/
-Sesion5/
-Sesion6/
+Sesion03/
+Sesion04/
+Sesion05/
+Sesion06/
+prueba.py
+.vs/

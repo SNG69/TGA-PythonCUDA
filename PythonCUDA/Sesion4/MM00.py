@@ -1,3 +1,6 @@
+import sys
+import math
+import random
 from numba import cuda
 import numpy as np
 
@@ -19,9 +22,9 @@ def InitM(N, M, Mat):
 def error(a, b):
     tmp = abs(a-b) // abs(min(a,b))
     if math.isnan(tmp) or tmp > 0.0001:
-        return 1
+        return True
     else:
-        return 0
+        return False
 
 def TestMM(N, M, P, A, B, C):
     for i in range(N):
@@ -31,8 +34,8 @@ def TestMM(N, M, P, A, B, C):
                 tmp += A[i*P+k] * B[k*M+j]
             if error(tmp, C[i*M+j]):
                 print(i, ":", j, ":", tmp, "-", C[i*M+j], "=", abs(tmp-C[i*M+j]))
-                return 0
-    return 1
+                return False
+    return True
 
 
 def main():
@@ -136,9 +139,9 @@ def main():
     print("nBlocks: %dx%d (%d)" % (nBlocks, nBlocks, nBlocks*nBlocks))
 
     if PINNED:
-    print("Usando Pinned Memory")
+        print("Usando Pinned Memory")
     else:
-    print("NO usa Pinned Memory")
+        print("NO usa Pinned Memory")
 
     print("Tiempo Global: %4.6f milseg" % TiempoTotal)
     print("Tiempo Kernel: %4.6f milseg" % TiempoKernel)

@@ -1,3 +1,6 @@
+import sys
+import math
+import random
 from numba import cuda
 import numpy as np
 
@@ -20,9 +23,9 @@ def InitM(N, M, Mat):
 def error(a, b):
     tmp = abs(a-b) // abs(min(a,b))
     if math.isnan(tmp) or tmp > 0.0001:
-        return 1
+        return True
     else:
-        return 0
+        return False
 
 def TestMM(N, M, P, A, B, C):
     for i in range(N):
@@ -32,8 +35,8 @@ def TestMM(N, M, P, A, B, C):
                 tmp += A[i*P+k] * B[k*M+j]
             if error(tmp, C[i*M+j]):
                 print(i ':' j ':' tmp '-' C[i*M+j] '=' abs(tmp - C[i*M+j]))
-                return 0
-    return 1
+                return False
+    return True
 
 
 def main():
@@ -52,12 +55,16 @@ def main():
     nThreads = SIZE
 
     # numero de Blocks en cada dimension
-    nBlocks = (N + nThreads - 1) // nThreads
+    nBlocksN = (N + nThreads - 1) // nThreads
+    nBlocksM = (M + nThreads - 1) // nThreads
+    #nBlocks = N // nThreads
 
-    numBytes = N * N * np.dtype(np.float32).itemsize
+    numBytesC = N * M * np.dtype(np.float32).itemsize
+    numBytesA = N * P * np.dtype(np.float32).itemsize
+    numBytesB = P * M * np.dtype(np.float32).itemsize
     #numBytes = N * N * sizeof(float);
 
-    dimGrid = (nBlocks, nBlocks)
+    dimGrid = (nBlocksM, nBlocksN)
     dimBlock = (nThreads, nThreads)
 
     E0 = cuda.event()
@@ -66,14 +73,21 @@ def main():
     E3 = cuda.event()
 
     # Memoria pinned
-    if PINNED:
+    if PINNED:  
+        h_A = cuda.pinned_array(N*P, dtype=np.float32)
+        h_B = cuda.pinned_array(P*M, dtype=np.float32)
+        h_C = cuda.pinned_array(N*M, dtype=np.float32)
+    else:
+
+        h_A = np.empty(N*P, dtype=np.float32)
+        h_B = np.empty(P*M, dtype=np.float32)
+        h_C = np.empty(N*M, dtype=np.float32)
         
     
 
-    # Inicialización de matrices
-    h_A = InitM(N, N)
-    h_B = InitM(N, N)
-    h_C = np.empty((N, N), dtype=np.float32)
+    # Inicializa las matrices
+    InitM(N, P, h_A)
+    InitM(P, M, h_B)
 
 
 
@@ -83,9 +97,9 @@ def main():
     cuda.synchronize()
 
     # Reserva memoria en GPU
-    d_A = cuda.device_array((N, N), dtype=np.float32)
-    d_B = cuda.device_array((N, N), dtype=np.float32)
-    d_C = cuda.device_array((N, N), dtype=np.float32)
+    d_A = cuda.device_array(N*P, dtype=np.float32)
+    d_B = cuda.device_array(P*M, dtype=np.float32)
+    d_C = cuda.device_array(N*M, dtype=np.float32)
 
     # Copia Host -> Device
     d_A.copy_to_device(h_A)
@@ -95,15 +109,18 @@ def main():
     cuda.synchronize()
 
     # Ejecutar kernel
-    Kernel01[blocks_per_grid, threads_per_block](
-        N, M, P, d_A, d_B, d_C
-    )
+    Kernel00[dimGrid, dimBlock](N, M, P, d_A, d_B, d_C)
 
     E2.record()
     cuda.synchronize()
 
     # Copia Device -> Host
     d_C.copy_to_host(h_C)
+
+    # Liberar Memoria del device
+    del d_A
+    del d_B
+    del d_C
 
     E3.record()
     cuda.synchronize()
@@ -112,32 +129,33 @@ def main():
     TiempoTotal = cuda.event_elapsed_time(E0, E3)
     TiempoKernel = cuda.event_elapsed_time(E1, E2)
 
-    # Mostrar resultados
-    print("\nKERNEL 00")
-    print(f"Dimensiones: {N}x{N}")
-    print(f"nThreads: {nThreads}x{nThreads} ({nThreads*nThreads})")
-    print(f"nBlocks: {nBlocks}x{nBlocks} ({nBlocks*nBlocks})")
+    print("\nKERNEL 01")
+    print("Dimensiones: %dx%d <- %dx%d * %dx%d" % (N, M, N, P, P, M))
+    print("nThreads: %dx%d (%d)" % (nThreads, nThreads, nThreads*nThreads))
+    print("nBlocks: %dx%d (%d)" % (nBlocks, nBlocks, nBlocks*nBlocks))
 
     if PINNED:
         print("Usando Pinned Memory")
     else:
         print("NO usa Pinned Memory")
 
-    print(f"Tiempo Global: {TiempoTotal:.6f} milseg")
-    print(f"Tiempo Kernel: {TiempoKernel:.6f} milseg")
+    print("Tiempo Global: %4.6f milseg" % TiempoTotal)
+    print("Tiempo Kernel: %4.6f milseg" % TiempoKernel)
 
-    # GFLOPS
-    GFLOPS_Global = (2.0 * N**3) / (1e6 * TiempoTotal)
-    GFLOPS_Kernel = (2.0 * N**3) / (1e6 * TiempoKernel)
+    print("Rendimiento Global: %4.2f GFLOPS" %
+        ((2.0*N*M*P) / (1000000.0*TiempoTotal)))
+    print("Rendimiento Kernel: %4.2f GFLOPS" %
+        ((2.0*N*M*P) / (1000000.0*TiempoKernel)))
 
-    print(f"Rendimiento Global: {GFLOPS_Global:.2f} GFLOPS")
-    print(f"Rendimiento Kernel: {GFLOPS_Kernel:.2f} GFLOPS")
+    # Destruir eventos
+    del E0, E1, E2, E3
 
-    # Test de resultados
     if test == 'N':
         print("NO TEST")
-    elif TestMM(N, h_A, h_B, h_C):
+
+    elif TestMM(N, M, P, h_A, h_B, h_C):
         print("TEST PASS")
+
     else:
         print("TEST FAIL")
 
