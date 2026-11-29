@@ -7,20 +7,26 @@ import numpy as np
 SIZE = 32
 PINNED = False
 
+# Matriz por Matriz
+# C(NxM) <- A(NxP) * B (PxM)
+
 @cuda.jit
 def Kernel01(N, M, P, A, B, C):
-    row, col = cuda.grid(2)
+    col, row = cuda.grid(2)
     tmp = 0.0
     if row < N and col < M:
-        for k in range(N):
-            tmp += A[row*N+k] * B[k*N+col]
-        C[row*N+col] = tmp
+        for k in range(P):
+            tmp += A[row*P+k] * B[k*M+col]
+        C[row*M+col] = tmp
 
 def InitM(N, M, Mat):
     for i in range(N*M):
         Mat[i] = random.random()
 
 def error(a, b):
+    if min(abs(a), abs(b)) == 0:
+        return abs(a-b) > 0.0001
+
     tmp = abs(a-b) // abs(min(a,b))
     if math.isnan(tmp) or tmp > 0.0001:
         return True
@@ -34,7 +40,7 @@ def TestMM(N, M, P, A, B, C):
             for k in range(P):
                 tmp += A[i*P+k] * B[k*M+j]
             if error(tmp, C[i*M+j]):
-                print(i ':' j ':' tmp '-' C[i*M+j] '=' abs(tmp - C[i*M+j]))
+                print(i, ":", j, ":", tmp, "-", C[i*M+j], "=", abs(tmp-C[i*M+j]))
                 return False
     return True
 
@@ -109,7 +115,7 @@ def main():
     cuda.synchronize()
 
     # Ejecutar kernel
-    Kernel00[dimGrid, dimBlock](N, M, P, d_A, d_B, d_C)
+    Kernel01[dimGrid, dimBlock](N, M, P, d_A, d_B, d_C)
 
     E2.record()
     cuda.synchronize()
@@ -132,7 +138,7 @@ def main():
     print("\nKERNEL 01")
     print("Dimensiones: %dx%d <- %dx%d * %dx%d" % (N, M, N, P, P, M))
     print("nThreads: %dx%d (%d)" % (nThreads, nThreads, nThreads*nThreads))
-    print("nBlocks: %dx%d (%d)" % (nBlocks, nBlocks, nBlocks*nBlocks))
+    print("nBlocks: %dx%d (%d)" % (nBlocksM, nBlocksN, nBlocksN*nBlocksM))
 
     if PINNED:
         print("Usando Pinned Memory")
