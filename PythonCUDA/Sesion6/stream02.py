@@ -43,7 +43,54 @@ def TestsumV(N, a, b, A, B, C):
     return True
 
 def main():
+        if len(sys.argv) == 1:
+        test = 'N'
+        N = 1024 * 2048
+
+    elif len(sys.argv) == 2:
+        test = 'N'
+        N = 1024*int(sys.argv[1])
+
+    elif len(sys.argv) == 3:
+        test = sys.argv[2][0]
+        N = 1024*int(sys.argv[1])
+
+    else:
+        print("Usage: python exe.py TAM test")
+        return
+
+    a = 0.3
+    b = 0.7
+    nThreads = 1024
+    N4 = N//4
+    nBlocks = (N4+nThreads-1)//nThreads
+
+     # Memoria pinned
+    h_A = cuda.pinned_array(N, dtype=np.float32)
+    h_B = cuda.pinned_array(N, dtype=np.float32)
+    h_C = cuda.pinned_array(N, dtype=np.float32)
+
+    # Obtener Memoria en el device
+    d_A = cuda.device_array(N, dtype=np.float32)
+    d_B = cuda.device_array(N, dtype=np.float32)
+    d_C = cuda.device_array(N, dtype=np.float32)
+
+    # streams
+    stream1 = cuda.stream()
+    stream2 = cuda.stream()
+    stream3 = cuda.stream()
+    stream4 = cuda.stream()
+
+    # Inicializa las matrices
+    InitV(N, h_A)
+    InitV(N, h_B)
+
+    E0 = cuda.event()
+    E3 = cuda.event()
+
+
     E0.record()
+    cuda.synchronize()
 
     #CODE
 
