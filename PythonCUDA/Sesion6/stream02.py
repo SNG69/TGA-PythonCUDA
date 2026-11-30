@@ -12,7 +12,7 @@ nStreams = 8
 # C(N) <- a*A(N) + b*B(N)
 
 @cuda.jit
-def Kernel11(N, a, b, A, B, C):
+def Kernel02(N, a, b, A, B, C):
     i = cuda.grid(1)
     if i<N:
         C[i] = a*A[i] + b*B[i]
@@ -101,7 +101,7 @@ def main():
         d_A[punt:punt+nK].copy_to_device(h_A[punt:punt+nK], stream=stream[str_])
         d_B[punt:punt+nK].copy_to_device(h_B[punt:punt+nK], stream=stream[str_])
 
-        Kernel11[nBlocks, nThreads, stream[str_]](
+        Kernel02[nBlocks, nThreads, stream[str_]](
             nK, a, b, d_A[punt:punt+nK], d_B[punt:punt+nK], d_C[punt:punt+nK])
 
         d_C[punt:punt+nK].copy_to_host(h_C[punt:punt+nK], stream=stream[str_])

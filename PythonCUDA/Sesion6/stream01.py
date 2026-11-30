@@ -11,7 +11,7 @@ DUMMY = 30
 # C(N) <- a*A(N) + b*B(N)
 
 @cuda.jit
-def Kernel11(N, a, b, A, B, C):
+def Kernel01(N, a, b, A, B, C):
     i = cuda.grid(1)
     if i<N:
         C[i] = a*A[i] + b*B[i]
@@ -104,16 +104,16 @@ def main():
     d_A[3*N4:4*N4].copy_to_device(h_A[3*N4:4*N4], stream=stream4)
     d_B[3*N4:4*N4].copy_to_device(h_B[3*N4:4*N4], stream=stream4)
 
-    Kernel11[nBlocks, nThreads, stream1](
+    Kernel01[nBlocks, nThreads, stream1](
         N4, a, b, d_A[0:N4], d_B[0:N4], d_C[0:N4])
 
-    Kernel11[nBlocks, nThreads, stream2](
+    Kernel01[nBlocks, nThreads, stream2](
         N4, a, b, d_A[N4:2*N4], d_B[N4:2*N4], d_C[N4:2*N4])
 
-    Kernel11[nBlocks, nThreads, stream3](
+    Kernel01[nBlocks, nThreads, stream3](
         N4, a, b, d_A[2*N4:3*N4], d_B[2*N4:3*N4], d_C[2*N4:3*N4])
 
-    Kernel11[nBlocks, nThreads, stream4](
+    Kernel01[nBlocks, nThreads, stream4](
         N4, a, b, d_A[3*N4:4*N4], d_B[3*N4:4*N4], d_C[3*N4:4*N4])
 
     d_C[0:N4].copy_to_host(h_C[0:N4], stream=stream1)
