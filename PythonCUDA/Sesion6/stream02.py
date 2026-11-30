@@ -38,9 +38,9 @@ def TestsumV(N, a, b, A, B, C):
         tmp = a*A[i] + b*B[i]
         for j in range(DUMMY):
             tmp += a*A[i] + b*B[i]
-            if error(tmp, C[i]):
-                 print(i, ":", tmp, "-", C[i], "=", abs(tmp-C[i]))
-                 return False
+        if error(tmp, C[i]):
+                print(i, ":", tmp, "-", C[i], "=", abs(tmp-C[i]))
+                return False
     return True
 
 def main():
