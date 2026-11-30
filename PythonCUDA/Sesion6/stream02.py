@@ -6,6 +6,7 @@ import numpy as np
 
 PINNED = False
 DUMMY = 30
+nStreams = 8
 
 # Suma de Vectores ponderados
 # C(N) <- a*A(N) + b*B(N)
@@ -43,7 +44,7 @@ def TestsumV(N, a, b, A, B, C):
     return True
 
 def main():
-        if len(sys.argv) == 1:
+    if len(sys.argv) == 1:
         test = 'N'
         N = 1024 * 2048
 
@@ -62,8 +63,11 @@ def main():
     a = 0.3
     b = 0.7
     nThreads = 1024
+    nK = 2500*1024
     N4 = N//4
-    nBlocks = (N4+nThreads-1)//nThreads
+    nBlocks = nK//nThreads
+
+    
 
      # Memoria pinned
     h_A = cuda.pinned_array(N, dtype=np.float32)
@@ -76,10 +80,9 @@ def main():
     d_C = cuda.device_array(N, dtype=np.float32)
 
     # streams
-    stream1 = cuda.stream()
-    stream2 = cuda.stream()
-    stream3 = cuda.stream()
-    stream4 = cuda.stream()
+    stream = [None] * nStreams
+    for str_ in range(nStreams):
+        stream[str_] = cuda.stream()
 
     # Inicializa las matrices
     InitV(N, h_A)
@@ -92,7 +95,19 @@ def main():
     E0.record()
     cuda.synchronize()
 
-    #CODE
+    str_ = 0
+    punt = 0
+    while punt < N:
+        d_A[punt:punt+nK].copy_to_device(h_A[punt:punt+nK], stream=stream[str_])
+        d_B[punt:punt+nK].copy_to_device(h_B[punt:punt+nK], stream=stream[str_])
+
+        Kernel11[nBlocks, nThreads, stream[str_]](
+            nK, a, b, d_A[punt:punt+nK], d_B[punt:punt+nK], d_C[punt:punt+nK])
+
+        d_C[punt:punt+nK].copy_to_host(h_C[punt:punt+nK], stream=stream[str_])
+
+        str_ = (str_+1)%nStreams
+        punt += nK
 
     E3.record()
     cuda.synchronize()
@@ -116,7 +131,7 @@ def main():
         print("NO usa Pinned Memory")
 
     print("Tiempo Global (02): %4.6f milseg" % TiempoTotal)
-    print("Rendimiento Global (02): %4.2f GFLOPS" % ((3.0 + 4.0*DUMMY) * N) / (1000000.0 * TiempoTotal))
+    print("Rendimiento Global (02): %4.2f GFLOPS" % (((3.0 + 4.0*DUMMY) * N) / (1000000.0 * TiempoTotal)))
 
     # Destruir eventos
     del E0, E3
@@ -124,7 +139,7 @@ def main():
     if test == 'N':
         print("NO TEST")
 
-    elif TestV(N, a, b, h_A, h_B, h_C):
+    elif TestsumV(N, a, b, h_A, h_B, h_C):
         print("TEST PASS")
 
     else:
