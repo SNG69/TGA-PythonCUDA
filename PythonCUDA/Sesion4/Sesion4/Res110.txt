@@ -1,0 +1,11 @@
+
+KERNEL 11
+Dimensiones: 640x512 <- 640x1024 * 1024x512
+nThreads: 32x32 (1024)
+nBlocks: 16x20 (320)
+Usando Pinned Memory
+Tiempo Global: 676.637329 milseg
+Tiempo Kernel: 674.325928 milseg
+Rendimiento Global: 0.99 GFLOPS
+Rendimiento Kernel: 1.00 GFLOPS
+NO TEST
