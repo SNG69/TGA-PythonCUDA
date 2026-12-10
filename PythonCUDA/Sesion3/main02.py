@@ -1,14 +1,14 @@
-import time
-import random
-from numba import cuda, njit
+import resource
+from numba import cuda
 import numpy as np
+from vector import InitV, Test
 
-# Equivale a -DNumElem=512 del Makefile
 NumElem = 512
 
 def GetTime():
-    # Tiempo de CPU del proceso en milisegundos (como getrusage en C)
-    return time.process_time() * 1000.0
+    ru = resource.getrusage(resource.RUSAGE_SELF)
+    tim = ru.ru_utime
+    return tim*1000.0
 
 @cuda.jit
 def Kernel02(g_idata, g_odata):
@@ -31,41 +31,6 @@ def Kernel02(g_idata, g_odata):
     # El thread 0 escribe el resultado de este bloque en la memoria global
     if tid == 0:
         g_odata[cuda.blockIdx.x] = sdata[0]
-
-# InitV, error y Test se ejecutan en la CPU (en C estan en vector.cu).
-# Con N = 128M elementos, estos bucles en Python puro tardarian decenas de
-# segundos y el "Speedup" no seria comparable con el de C. Por eso los
-# compilamos con @njit (Numba para CPU): el bucle es el mismo que en C y va
-# a la misma velocidad. Al darle la signatura, Numba los compila al cargar
-# el programa, asi que la compilacion no cuenta en los tiempos medidos.
-
-@njit("void(int64, float64[::1])", cache=True)
-def InitV(N, v):
-    #random.seed(17)
-    for i in range(N):
-        v[i] = random.random()
-        #v[i] = 2.5
-
-@njit("int64(float64, float64)", cache=True)
-def error(a, b):
-    tmp = abs(a-b) / abs(a)
-
-    if tmp > 0.0001:
-        return 1
-    else:
-        return 0
-
-# En C, Test devuelve el resultado secuencial en *res.
-# En Python lo devolvemos junto con el resultado del test: (test, res)
-@njit("Tuple((int64, float64))(int64, float64[::1], float64)", cache=True)
-def Test(N, v, sum):
-    tmp = 0.0
-    for i in range(N):
-        tmp = tmp + v[i]
-    res = tmp
-    if error(tmp, sum):
-        return 0, res
-    return 1, res
 
 
 def main():
@@ -99,11 +64,6 @@ def main():
     d_v = cuda.device_array(N, dtype=np.float64)
     d_w = cuda.device_array(nBlocks, dtype=np.float64)
     d_x = cuda.device_array(nBlocks//nThreads, dtype=np.float64)
-
-    # Calentamiento: la primera llamada a un kernel lo compila (JIT).
-    # La hacemos aqui para que la compilacion no cuente en los tiempos
-    Kernel02[nBlocks, nThreads](d_v, d_w)
-    cuda.synchronize()
 
     # Copiar datos desde el host en el device
     d_v.copy_to_device(h_v)
@@ -140,7 +100,6 @@ def main():
     print("Tiempo Total (%s): %4.6f ms" % (KK, elapsedTime))
     print("Ancho de Banda (%s): %4.3f GB/s" % (KK, (N * np.dtype(np.float64).itemsize) / (1000000 * elapsedTime)))
 
-    # Destruir eventos
     del start, stop
 
     t1 = GetTime()
