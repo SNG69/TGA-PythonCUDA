@@ -29,6 +29,10 @@ export PATH=/Soft/cuda/13.3/bin:$PATH
 #nsys stats --force-export=true --report cuda_gpu_trace report-cuda.nsys-rep
 
 #FOR PYTHON
+export CUDA_HOME=/Soft/cuda/12.2.2
+export PATH=/Soft/python_modules/bin:/Soft/cuda/12.2.2/bin${PATH:+:${PATH}}
+export LD_LIBRARY_PATH=/Soft/cuda/12.2.2/lib64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}
+
 python MM4GPUs.py 1024 Y
 #python MM4GPUs.py 2048 N
 #python MM4GPUs.py 4096 N
