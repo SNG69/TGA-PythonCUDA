@@ -30,6 +30,10 @@ export PATH=/Soft/cuda/13.3/bin:$PATH
 #done
 
 #FOR PYTHON
+export CUDA_HOME=/Soft/cuda/12.2.2
+export PATH=/Soft/python_modules/bin:/Soft/cuda/12.2.2/bin${PATH:+:${PATH}}
+export LD_LIBRARY_PATH=/Soft/cuda/12.2.2/lib64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}
+
 for ((N=1; N<=5; N=N+1))
 do
 python main01.py
@@ -42,5 +46,3 @@ python main01.py
 #python main08.py
 #python main09.py
 done
-
-
