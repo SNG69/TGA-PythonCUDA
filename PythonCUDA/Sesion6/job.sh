@@ -46,8 +46,13 @@ export PATH=/Soft/cuda/13.3/bin:$PATH
 
 
 #FOR PYTHON
-python stream01.py 10000 Y
-python stream01.py 300000 N
 
-#python stream02.py 10000 Y
-#python stream02.py 300000 N
+export CUDA_HOME=/Soft/cuda/12.2.2
+export PATH=/Soft/python_modules/bin:/Soft/cuda/12.2.2/bin${PATH:+:${PATH}}
+export LD_LIBRARY_PATH=/Soft/cuda/12.2.2/lib64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}
+
+python stream01.py 10000 Y > Res010.txt
+python stream01.py 300000 N > Res011.txt
+
+#python stream02.py 10000 Y > Res020.txt
+#python stream02.py 300000 N > Res021.txt

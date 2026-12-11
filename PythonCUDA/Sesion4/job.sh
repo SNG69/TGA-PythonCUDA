@@ -23,7 +23,7 @@
 
 
 
-export PATH=/Soft/cuda/13.3/bin:$PATH
+#export PATH=/Soft/cuda/13.3/bin:$PATH
 
 
 #$ -N ProdMbyM 
@@ -42,12 +42,17 @@ export PATH=/Soft/cuda/13.3/bin:$PATH
 #ncu --set full ./kernel01.exe 2048 2048 2048 N
 
 #FOR PYTHON
-python MM00.py 640 Y
-python MM00.py 641 Y
+export CUDA_HOME=/Soft/cuda/12.2.2
+export PATH=/Soft/python_modules/bin:/Soft/cuda/12.2.2/bin${PATH:+:${PATH}}
+export LD_LIBRARY_PATH=/Soft/cuda/12.2.2/lib64${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}
 
-#python MM01.py 639 641 1023 Y
-#python MM10.py 640 512 1024 Y
 
-#python MM10.py 639 641 1023 Y
-#python MM11.py 640 512 1024 Y
-#python MM11.py 639 641 1023 Y
+#python3 MM00.py 640 N > Res000.txt
+#python3 MM00.py 641 N > Res001.txt
+
+#python3 MM01.py 639 641 1023 N > Res010.txt
+#python3 MM10.py 640 512 1024 N > Res100.txt
+
+#python3 MM10.py 639 641 1023 N > Res101.txt
+python3 MM11.py 640 512 1024 N > Res110.txt
+python3 MM11.py 639 641 1023 N > Res111.txt
