@@ -1,0 +1,9 @@
+
+KERNEL 02: Streams 2
+Dimension Problema: 307200000
+Invocacion Kernel <<<nBlocks, nKernels>>> (N): <<<2500, 1024>>> (2560000)
+nKernels: 120
+NO usa Pinned Memory
+Tiempo Global (02): 586.363220 milseg
+Rendimiento Global (02): 64.44 GFLOPS
+NO TEST

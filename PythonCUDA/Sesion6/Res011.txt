@@ -1,0 +1,9 @@
+
+KERNEL 01: 4 Streams
+Dimension Problema: 307200000
+Invocacion Kernel <<<nBlocks, nKernels>>> (N): <<<75000, 1024>>> (76800000)
+nKernels: 4
+Usando Pinned Memory
+Tiempo Global (01): 598.072327 milseg
+Rendimiento Global (01): 63.18 GFLOPS
+NO TEST
